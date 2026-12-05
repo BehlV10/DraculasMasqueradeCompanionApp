@@ -125,6 +125,7 @@ export interface GameState {
   huntingPartyPlayerIds: string[];
   revealedRoles: Record<string, 'good' | 'evil'>;
   shotPlayerId: string | null;
+  shotBridePlayerIds?: string[]; // plain Brides shot in the finale: revealed and out, shooting continues
   draculaGuessedHunterIds: string[];
   winner: 'good' | 'evil' | null;
   winReason?: string;

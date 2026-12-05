@@ -27,6 +27,10 @@ interface FinaleTabProps {
 
 export const FinaleTab: React.FC<FinaleTabProps> = ({ gameState, setGameState }) => {
   const { players, huntingPartyPlayerIds, shotPlayerId, winner, winReason, settings } = gameState;
+  const shotBridePlayerIds = gameState.shotBridePlayerIds || [];
+  const shotBrides = shotBridePlayerIds
+    .map(id => players.find(p => p.id === id))
+    .filter(Boolean) as Player[];
   const currentRule = GUEST_LIST_RULES[settings.playerCount] || GUEST_LIST_RULES[8];
   const evilCount = currentRule.dracula + currentRule.brides;
   const targetHuntingPartySize = evilCount + 1;
@@ -160,11 +164,21 @@ export const FinaleTab: React.FC<FinaleTabProps> = ({ gameState, setGameState })
       targetName = `${target.name} (${getPlayerColor(target.colorId).name})`;
     }
 
+    // A plain Bride (not Lucy Westenra) who is shot is revealed and out; the crossbow holder
+    // shoots again. There is no limit on how many times this can happen.
+    const shotTarget = players.find(p => p.id === targetId);
+    if (!isCorrectShot && shotTarget?.role === 'bride' && !shotTarget.isLucy) {
+      setGameState(prev => ({
+        ...prev,
+        shotBridePlayerIds: [...(prev.shotBridePlayerIds || []), targetId],
+      }));
+      return;
+    }
+
     if (!isCorrectShot) {
       // Evil wins!
       playVictorySound(false);
       let failReason = `The Hunting Party shot ${targetName}, who is NOT Dracula! Evil wins!`;
-      const shotTarget = players.find(p => p.id === targetId);
       if (shotTarget?.isLucy) {
         failReason = `The Hunting Party shot ${targetName}, who is Lucy Westenra, a Bride of Dracula! Lucy being shot means Evil wins!`;
       } else if (gameState.chosenBlessingId === 8) {
@@ -456,7 +470,7 @@ export const FinaleTab: React.FC<FinaleTabProps> = ({ gameState, setGameState })
           </div>
 
           <p className="text-xs text-zinc-300 leading-relaxed">
-            The last player to join the party ({lastHunterMember?.name}) holds the Crossbow and chooses one suspect to shoot! Renfield asks: <em className="text-rose-300 font-semibold">"Is that your final answer?"</em>
+            The last player to join the party ({lastHunterMember?.name}) holds the Crossbow and chooses one suspect to shoot! Renfield asks: <em className="text-rose-300 font-semibold">"Is that your final answer?"</em> Shooting a Bride of Dracula reveals her and she is out, so they shoot again. Shooting Lucy Westenra, a Guest or a Hunter means <strong className="text-rose-400">Evil wins</strong>.
           </p>
 
           {gameState.chosenBlessingId === 8 && (
@@ -471,13 +485,27 @@ export const FinaleTab: React.FC<FinaleTabProps> = ({ gameState, setGameState })
             </div>
           )}
 
+          {shotBrides.length > 0 && (
+            <div className="p-2.5 rounded-xl bg-rose-950/50 border border-rose-700 text-xs text-rose-200 space-y-1">
+              <span className="block font-bold text-rose-300">
+                🗡️ Bride{shotBrides.length > 1 ? 's' : ''} shot, revealed and out:
+              </span>
+              <span className="block">
+                {shotBrides.map(b => `${b.name} (${getPlayerColor(b.colorId).name})`).join(', ')}
+              </span>
+              <span className="block text-rose-200/80">
+                Reveal them as a Bride of Dracula. The game continues: the crossbow holder shoots again.
+              </span>
+            </div>
+          )}
+
           {!shotPlayerId ? (
             <div className="space-y-1.5">
               <span className="text-[11px] font-semibold text-zinc-400 block uppercase">
                 Select Shot Target:
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                {players.map(p => {
+                {players.filter(p => !shotBridePlayerIds.includes(p.id)).map(p => {
                   const pColor = getPlayerColor(p.colorId);
                   return (
                     <button
