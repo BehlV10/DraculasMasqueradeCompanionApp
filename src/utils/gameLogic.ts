@@ -85,6 +85,25 @@ export function getPlayerRegisteredRole(player: Player, gameState?: GameState): 
   return player.role;
 }
 
+/**
+ * Whether a player registers as Lucy Westenra for room questions. Lucy is a Bride, so she only
+ * registers as Lucy while she still registers as a Bride (Dark Veil disguises her as Good).
+ * Under Soul Swap the swapped Good player takes on the Bride's identity, Lucy included.
+ */
+export function isPlayerRegisteredLucy(player: Player, gameState?: GameState): boolean {
+  if (!gameState) return Boolean(player.isLucy);
+  if (gameState.chosenBlessingId === 10 && gameState.soulSwapGoodPlayerId && gameState.soulSwapBridePlayerId) {
+    if (player.id === gameState.soulSwapGoodPlayerId) {
+      return Boolean(gameState.players.find(p => p.id === gameState.soulSwapBridePlayerId)?.isLucy);
+    }
+    if (player.id === gameState.soulSwapBridePlayerId) return false;
+  }
+  return Boolean(player.isLucy) && getPlayerRegisteredRole(player, gameState) === 'bride';
+}
+
+/** Roles listed on the "Is ___ the below role?" card, indexed 1..6 by numericParam. */
+export const ROLE_QUESTION_OPTIONS = ['Good', 'Evil', 'Bride', 'Dracula', 'Hunter', 'Lucy Westenra'] as const;
+
 export function getPlayerColor(colorId: string) {
   return OFFICIAL_COLORS.find(c => c.id === colorId) || OFFICIAL_COLORS[0];
 }
@@ -854,28 +873,36 @@ export function computeRoomAnswer(
       };
     }
 
-    case 'multi2_distance_farthest_evil': {
-      if (!dracula) return { trueAnswer: '2', recommendedLie: '3', lieReasoning: '' };
+    case 'multi2_more_evil_left_right': {
+      // Count every other seat on each half of the table: the nearer half going left
+      // (counter clockwise) vs going right (clockwise). With an even count the seat directly
+      // opposite belongs to neither side.
       const entities = getSeatedEntities(gameState);
       const m = entities.length;
-      const dracIdx = entities.findIndex(e => e.type === 'player' && e.player?.id === dracula.id);
-      let maxDist = 0;
-      if (dracIdx !== -1) {
+      const leaderIdx = entities.findIndex(e => e.type === 'player' && e.player?.id === leader.id);
+      let left = 0;
+      let right = 0;
+      if (leaderIdx !== -1) {
         entities.forEach((ent, idx) => {
-          if (idx !== dracIdx && ent.alignment === 'evil') {
-            const cw = (idx - dracIdx + m) % m;
-            const ccw = (dracIdx - idx + m) % m;
-            const dist = Math.min(cw, ccw);
-            if (dist > maxDist) maxDist = dist;
-          }
+          if (idx === leaderIdx || ent.alignment !== 'evil') return;
+          const cw = (idx - leaderIdx + m) % m;
+          const ccw = (leaderIdx - idx + m) % m;
+          if (cw < ccw) right++;
+          else if (ccw < cw) left++;
         });
       }
-      const trueAns = maxDist >= 9 ? '9+' : String(maxDist);
-      const lie = String(Math.max(1, maxDist - 1));
+      if (left === right) {
+        return {
+          trueAnswer: 'Equal (no answer on card)',
+          recommendedLie: 'Left',
+          lieReasoning: `${left} Evil on each side. The card only offers Left / Right; rule as you see fit.`,
+        };
+      }
+      const trueAns = left > right ? 'Left' : 'Right';
       return {
         trueAnswer: trueAns,
-        recommendedLie: lie,
-        lieReasoning: `True max distance is ${trueAns}.`,
+        recommendedLie: trueAns === 'Left' ? 'Right' : 'Left',
+        lieReasoning: `Left (counter clockwise half): ${left} Evil, Right (clockwise half): ${right} Evil. Lie sends the search the wrong way.`,
       };
     }
 
@@ -1141,12 +1168,25 @@ export function computeRoomAnswer(
       };
     }
 
-    case 'multi3_next_failed_vote_pass': {
+    case 'multi3_is_role': {
+      const target = targetPlayerA || leader;
+      const roleName = ROLE_QUESTION_OPTIONS[(numericParam ?? 1) - 1] ?? 'Good';
+      const role = getPlayerRegisteredRole(target, gameState);
+      const team = getPlayerRegisteredTeam(target, gameState);
+      const matches =
+        roleName === 'Good' ? team === 'good'
+        : roleName === 'Evil' ? team === 'evil'
+        : roleName === 'Bride' ? role === 'bride'
+        : roleName === 'Dracula' ? role === 'dracula'
+        : roleName === 'Hunter' ? role === 'hunter'
+        : isPlayerRegisteredLucy(target, gameState);
       return {
-        trueAnswer: 'Yes',
-        recommendedLie: 'No',
-        lieReasoning: 'True answer is Yes (effect activates if room passes). Recommended lie is No.',
-        explanation: 'If this room passes, the next failed vote in a subsequent room will automatically turn to pass.',
+        trueAnswer: matches ? 'Yes' : 'No',
+        recommendedLie: matches ? 'No' : 'Yes',
+        lieReasoning: matches
+          ? `Hides that this player is ${roleName}.`
+          : `Falsely marks this player as ${roleName}.`,
+        explanation: roleName === 'Bride' ? 'Lucy Westenra is a Bride of Dracula, so she counts as a Bride.' : undefined,
       };
     }
 
@@ -1378,6 +1418,7 @@ export function resolveQuestionText(
     resolved = resolved.replace(/\[1st \/ 2nd \/ 3rd\]/g, ord);
     resolved = resolved.replace(/\[X\] or \[Y\]/g, `#${numericParam}`);
     resolved = resolved.replace(/___ seats/g, `${numericParam} seats`);
+    resolved = resolved.replace(/\[Role\]/g, ROLE_QUESTION_OPTIONS[numericParam - 1] ?? 'Good');
   }
 
   return resolved;

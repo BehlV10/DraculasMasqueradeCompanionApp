@@ -210,7 +210,7 @@ export const ROOM_CATEGORIES: CategoryConfig[] = [
     name: 'Identity & Roles',
     shortName: 'Identity',
     emoji: '🎭',
-    description: 'Dracula, Bride, Good, Evil, Hunters',
+    description: 'Dracula, Bride, Lucy, Good, Evil, Hunters',
     badgeClass: 'bg-purple-950/80 text-purple-200 border-purple-800/80',
     activeChipClass: 'bg-purple-950 text-purple-200 border-purple-500 shadow-sm shadow-purple-900/50',
     dotColor: '#a855f7',
@@ -220,7 +220,7 @@ export const ROOM_CATEGORIES: CategoryConfig[] = [
     name: 'Seating & Distance',
     shortName: 'Seating',
     emoji: '🧭',
-    description: 'Neighbors, CW/CCW, Distances, Closest/Farthest',
+    description: 'Neighbors, CW/CCW, Left/Right, Distances',
     badgeClass: 'bg-sky-950/80 text-sky-200 border-sky-800/80',
     activeChipClass: 'bg-sky-950 text-sky-200 border-sky-500 shadow-sm shadow-sky-900/50',
     dotColor: '#0ea5e9',
@@ -439,7 +439,7 @@ export const ROOM_CARDS: RoomCardDefinition[] = [
   {
     id: 'multi2_evil_closer_cw_ccw',
     hearts: 2,
-    question: 'Is an Evil player closer to you clockwise or counter clockwise?',
+    question: 'Is an Evil player closer to me clockwise or counter clockwise?',
     category: 'adjacency',
     options: ['Clockwise', 'Counter Clockwise'],
   },
@@ -514,11 +514,11 @@ export const ROOM_CARDS: RoomCardDefinition[] = [
     options: ['0', '1', '2'],
   },
   {
-    id: 'multi2_distance_farthest_evil',
+    id: 'multi2_more_evil_left_right',
     hearts: 2,
-    question: 'What is the distance between Dracula and the farthest Evil player?',
+    question: 'Are there more Evil players to my left or right?',
     category: 'adjacency',
-    options: ['1', '2', '3', '4', '5', '6', '7', '8', '9+'],
+    options: ['Left', 'Right'],
   },
   {
     id: 'multi2_prior_room_multi_evil',
@@ -544,10 +544,11 @@ export const ROOM_CARDS: RoomCardDefinition[] = [
 
   // 3-Heart Rooms (Multiplayer)
   {
-    id: 'multi3_next_failed_vote_pass',
+    id: 'multi3_is_role',
     hearts: 3,
-    question: 'If this room passes the next failed vote will turn to pass.',
-    category: 'blessing',
+    question: 'Is [Player] the below role: [Role]?',
+    category: 'identity',
+    notes: 'Roles on the card: Good, Evil, Bride, Dracula, Hunter, Lucy Westenra.',
     options: ['Yes', 'No'],
   },
   {

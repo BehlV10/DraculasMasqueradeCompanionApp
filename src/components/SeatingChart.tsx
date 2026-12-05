@@ -442,6 +442,16 @@ export const SeatingChart: React.FC<SeatingChartProps> = ({
           </span>
         );
       case 'bride':
+        if (player.isLucy) {
+          return (
+            <span
+              title="Lucy Westenra (Bride of Dracula)"
+              className="px-1 py-0.2 rounded bg-red-700 text-red-100 font-mono font-bold text-[10px] border border-red-300"
+            >
+              LW
+            </span>
+          );
+        }
         return (
           <span
             title="Bride of Dracula"
@@ -470,9 +480,9 @@ export const SeatingChart: React.FC<SeatingChartProps> = ({
     }
   };
 
-  const getRoleLabel = (role: RoleType, hunterType?: string) => {
+  const getRoleLabel = (role: RoleType, hunterType?: string, isLucy?: boolean) => {
     if (role === 'dracula') return 'Dracula';
-    if (role === 'bride') return 'Bride';
+    if (role === 'bride') return isLucy ? 'Lucy Westenra' : 'Bride';
     if (role === 'guest') return 'Guest';
     if (role === 'hunter') {
       const h = HUNTERS.find(item => item.id === hunterType);
@@ -1054,7 +1064,7 @@ export const SeatingChart: React.FC<SeatingChartProps> = ({
 
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <span className="text-[11px] text-zinc-300 font-medium">
-                            {getRoleLabel(p.role, p.hunterType)}
+                            {getRoleLabel(p.role, p.hunterType, p.isLucy)}
                           </span>
                           {p.isCorrupted && (
                             <span className="text-[9px] bg-red-950 text-red-300 px-1 rounded border border-red-800">
