@@ -74,10 +74,12 @@ export const SetupTab: React.FC<SetupTabProps> = ({
     let hunterCount = 0;
     let brideCount = 0;
     let draculaCount = 0;
+    let lucyCount = 0;
 
     adjusted = adjusted.map(p => {
       let role = p.role;
       let hunterType = p.hunterType;
+      let isLucy = p.isLucy;
 
       if (role === 'dracula') {
         if (draculaCount >= newRule.dracula) {
@@ -88,8 +90,13 @@ export const SetupTab: React.FC<SetupTabProps> = ({
       } else if (role === 'bride') {
         if (brideCount >= newRule.brides) {
           role = 'guest';
+          isLucy = undefined;
         } else {
           brideCount++;
+          if (isLucy) {
+            if (lucyCount >= 1) isLucy = undefined;
+            else lucyCount++;
+          }
         }
       } else if (role === 'hunter') {
         if (newRule.hunters === 0 || hunterCount >= newRule.hunters) {
@@ -107,6 +114,7 @@ export const SetupTab: React.FC<SetupTabProps> = ({
         ...p,
         role,
         hunterType,
+        isLucy: role === 'bride' ? isLucy : undefined,
       };
     });
 
@@ -208,11 +216,14 @@ export const SetupTab: React.FC<SetupTabProps> = ({
 
   // Auto-Deal / Randomize Roles to seats
   const autoDealRoles = () => {
-    const rolesPool: { role: RoleType; hunterType?: HunterType }[] = [];
+    const rolesPool: { role: RoleType; hunterType?: HunterType; isLucy?: boolean }[] = [];
     rolesPool.push({ role: 'dracula' });
-    for (let i = 0; i < currentRule.brides; i++) {
-      rolesPool.push({ role: 'bride' });
-    }
+    // The PnP has 4 Evil Bride cards: 3 Brides of Dracula + Lucy Westenra. Draw the Brides
+    // needed from those 4 at random, so Lucy may or may not be in play (always at 15 players).
+    const brideCards = [{ isLucy: true }, { isLucy: false }, { isLucy: false }, { isLucy: false }]
+      .sort(() => Math.random() - 0.5)
+      .slice(0, currentRule.brides);
+    brideCards.forEach(c => rolesPool.push({ role: 'bride', isLucy: c.isLucy || undefined }));
     if (currentRule.hunters > 0) {
       settings.selectedHunters.slice(0, currentRule.hunters).forEach(hId => {
         rolesPool.push({ role: 'hunter', hunterType: hId });
@@ -230,6 +241,7 @@ export const SetupTab: React.FC<SetupTabProps> = ({
         ...p,
         role: shuffled[idx]?.role || 'guest',
         hunterType: shuffled[idx]?.hunterType,
+        isLucy: shuffled[idx]?.isLucy,
         heartsRemaining: 3,
         isCorrupted: false,
         isPuppet: false,
@@ -542,14 +554,23 @@ export const SetupTab: React.FC<SetupTabProps> = ({
                 {/* Role Assignment */}
                 <div className="flex items-center gap-1.5">
                   <select
-                    value={p.role === 'hunter' ? `hunter:${p.hunterType}` : p.role}
+                    value={p.role === 'hunter' ? `hunter:${p.hunterType}` : p.role === 'bride' && p.isLucy ? 'lucy' : p.role}
                     onChange={e => {
                       const val = e.target.value;
                       if (val.startsWith('hunter:')) {
                         const hType = val.split(':')[1] as HunterType;
-                        updatePlayer(idx, { role: 'hunter', hunterType: hType });
+                        updatePlayer(idx, { role: 'hunter', hunterType: hType, isLucy: undefined });
+                      } else if (val === 'lucy') {
+                        // Only one Lucy card exists: demote any other Lucy back to a plain Bride
+                        setPlayers(prev =>
+                          prev.map((o, oIdx) =>
+                            oIdx === idx
+                              ? { ...o, role: 'bride', hunterType: undefined, isLucy: true }
+                              : o.isLucy ? { ...o, isLucy: undefined } : o
+                          )
+                        );
                       } else {
-                        updatePlayer(idx, { role: val as RoleType, hunterType: undefined });
+                        updatePlayer(idx, { role: val as RoleType, hunterType: undefined, isLucy: undefined });
                       }
                     }}
                     className={`text-xs font-semibold rounded-lg px-2.5 py-1.5 border focus:outline-none ${
@@ -565,6 +586,7 @@ export const SetupTab: React.FC<SetupTabProps> = ({
                     <option value="guest">Guest (Good)</option>
                     <option value="dracula">Dracula (Evil)</option>
                     <option value="bride">Bride of Dracula (Evil)</option>
+                    <option value="lucy">Lucy Westenra (Evil Bride)</option>
                     {settings.selectedHunters.map(hId => {
                       const hunter = HUNTERS.find(h => h.id === hId);
                       return (
@@ -598,7 +620,7 @@ export const SetupTab: React.FC<SetupTabProps> = ({
           <div className="mt-3 p-2.5 rounded-xl bg-amber-950/40 border border-amber-800/60 flex items-center gap-2 text-xs text-amber-300">
             <AlertCircle className="w-4 h-4 flex-shrink-0 text-amber-400" />
             <span>
-              Roster must match Guest List table: Exactly {currentRule.dracula} Dracula, {currentRule.brides} Bride(s), {currentRule.hunters} Hunter(s), and {currentRule.guests} Guest(s).
+              Roster must match Guest List table: Exactly {currentRule.dracula} Dracula, {currentRule.brides} Bride(s) (Lucy Westenra counts as a Bride), {currentRule.hunters} Hunter(s), and {currentRule.guests} Guest(s).
             </span>
           </div>
         )}

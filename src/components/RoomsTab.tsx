@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { GameState, RoomHeartCount, RoomLogEntry, RoomCardDefinition, RoomCardCategory } from '../types/game';
 import { DARK_BLESSINGS, ROOM_CARDS, ROOM_CATEGORIES } from '../data/gameData';
-import { computeRoomAnswer, getBlessingSlots, getPlayerColor, isEvilRole, resolveQuestionText } from '../utils/gameLogic';
+import { computeRoomAnswer, getBlessingSlots, getPlayerColor, isEvilRole, resolveQuestionText, ROLE_QUESTION_OPTIONS } from '../utils/gameLogic';
 import { playFailSound, playPassSound } from '../utils/sound';
 import { TimerWidget } from './TimerWidget';
 import { SeatingChart } from './SeatingChart';
@@ -234,7 +234,6 @@ export const RoomsTab: React.FC<RoomsTabProps> = ({
   // Calculate actual outcome with dark blessings & powers
   const rawVotes: Record<string, 'pass' | 'fail'> = {};
   const processedVotes: Record<string, 'pass' | 'fail'> = {};
-  let turnedVotePlayerId: string | null = null;
 
   participantIds.forEach(pId => {
     const raw = votes[pId] || 'pass';
@@ -247,13 +246,6 @@ export const RoomsTab: React.FC<RoomsTabProps> = ({
     } else if (player?.role === 'dracula' && raw === 'fail' && gameState.chosenBlessingId === 4) {
       v = 'pass';
     }
-
-    // Turn next failed vote to pass if protection active from multi3_next_failed_vote_pass
-    if (v === 'fail' && gameState.nextFailedVoteTurnsToPass && !turnedVotePlayerId) {
-      v = 'pass';
-      turnedVotePlayerId = pId;
-    }
-
     processedVotes[pId] = v;
   });
 
@@ -397,21 +389,12 @@ export const RoomsTab: React.FC<RoomsTabProps> = ({
       gatheringShadowsTriggered: isShadowForcedFail,
       morrisPassedTriggered: isMorrisForcedPass,
       sewardPassedTriggered: isMorrisForcedPass,
-      nextFailedVoteTurnedToPass: Boolean(turnedVotePlayerId),
     };
-
-    const isNextFailedVotePassCard = selectedQuestionId === 'multi3_next_failed_vote_pass';
-    const activatesProtection = isNextFailedVotePassCard && finalOutcome === 'pass';
 
     setGameState(prev => ({
       ...prev,
       roomsHistory: [...prev.roomsHistory, logEntry],
       echoingCurseActive: draculaFailedHere ? true : false,
-      nextFailedVoteTurnsToPass: activatesProtection
-        ? true
-        : turnedVotePlayerId
-        ? false
-        : prev.nextFailedVoteTurnsToPass,
       players: prev.players.map(p => {
         if (participantIds.includes(p.id)) {
           return {
@@ -577,36 +560,19 @@ export const RoomsTab: React.FC<RoomsTabProps> = ({
           )}
         </div>
 
-        {/* Special Room Overrides (Blessing #5 Gathering Shadows, Hunter Quincey Morris & Failed Vote Protection) */}
+        {/* Special Room Overrides (Blessing #5 Gathering Shadows, Hunter Quincey Morris) */}
         {(gameState.chosenBlessingId === 5 ||
           gameState.settings.selectedHunters.includes('quincey_morris') ||
-          gameState.settings.selectedHunters.includes('dr_john_seward') ||
-          gameState.nextFailedVoteTurnsToPass) && (
+          gameState.settings.selectedHunters.includes('dr_john_seward')) && (
           <div className="bg-[#121320] rounded-xl p-3 border border-purple-900/50 mb-3 space-y-2.5">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-purple-400" />
               <span className="text-xs font-serif font-bold text-purple-200">
-                Special Room Overrides (Dark Blessing, Hunter Powers & Card Effects)
+                Special Room Overrides (Dark Blessing & Hunter Powers)
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              {/* Failed Vote Protection (3-Heart Room Card) */}
-              {gameState.nextFailedVoteTurnsToPass && (
-                <div className="p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-600/70 space-y-1 sm:col-span-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-emerald-300 flex items-center gap-1.5">
-                      <span>🛡️ Failed Vote Protection Active:</span>
-                    </span>
-                    <span className="text-[10px] text-emerald-400 font-mono font-bold">
-                      Pending Next Fail
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-emerald-200/90 leading-snug">
-                    A previous 3-player room passed: the next player who casts a Fail vote will have their vote secretly converted to Pass!
-                  </p>
-                </div>
-              )}
               {/* Gathering Shadows */}
               {gameState.chosenBlessingId === 5 && (
                 <div className="p-2.5 rounded-xl bg-red-950/30 border border-red-900/60 space-y-1.5">
@@ -903,6 +869,29 @@ export const RoomsTab: React.FC<RoomsTabProps> = ({
             </div>
           )}
 
+          {selectedQuestion.question.includes('[Role]') && (
+            <div className="mt-2.5 p-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800/80">
+              <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block mb-1.5">
+                Which Role?
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {ROLE_QUESTION_OPTIONS.map((roleName, i) => (
+                  <button
+                    key={roleName}
+                    onClick={() => setNumericParam(i + 1)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                      numericParam === i + 1
+                        ? 'bg-rose-950 text-rose-200 border-rose-600 shadow-sm'
+                        : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+                    }`}
+                  >
+                    {roleName}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {(selectedQuestion.question.includes('[1st') || selectedQuestion.question.includes('___ seats')) && (
             <div className="mt-2.5 p-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800/80">
               <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block mb-1.5">
@@ -1093,11 +1082,6 @@ export const RoomsTab: React.FC<RoomsTabProps> = ({
                       {p.role === 'dracula' && gameState.chosenBlessingId === 4 && vote === 'fail' && (
                         <span className="ml-1 text-[9px] bg-amber-950 text-amber-300 px-1 py-0.2 rounded border border-amber-800 animate-pulse">
                           ⚡ Echoing Curse (Treated as Pass)
-                        </span>
-                      )}
-                      {turnedVotePlayerId === p.id && (
-                        <span className="ml-1 text-[9px] bg-emerald-950 text-emerald-300 px-1 py-0.2 rounded border border-emerald-700 animate-pulse">
-                          🛡️ Protection (Converted Fail ➔ Pass!)
                         </span>
                       )}
                     </div>

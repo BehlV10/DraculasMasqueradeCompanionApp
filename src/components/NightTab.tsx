@@ -503,7 +503,7 @@ export const NightTab: React.FC<NightTabProps> = ({
             <div className="flex flex-wrap gap-1 text-right">
               {brides.map(b => (
                 <span key={b.id} className="text-rose-300 font-medium bg-rose-950/60 px-1.5 py-0.5 rounded border border-rose-900 text-[11px]">
-                  {b.name} ({getPlayerColor(b.colorId).name})
+                  {b.name} ({getPlayerColor(b.colorId).name}){b.isLucy ? ' · Lucy Westenra' : ''}
                 </span>
               ))}
             </div>

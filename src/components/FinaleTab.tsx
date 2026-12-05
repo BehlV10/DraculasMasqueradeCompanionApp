@@ -164,7 +164,10 @@ export const FinaleTab: React.FC<FinaleTabProps> = ({ gameState, setGameState })
       // Evil wins!
       playVictorySound(false);
       let failReason = `The Hunting Party shot ${targetName}, who is NOT Dracula! Evil wins!`;
-      if (gameState.chosenBlessingId === 8) {
+      const shotTarget = players.find(p => p.id === targetId);
+      if (shotTarget?.isLucy) {
+        failReason = `The Hunting Party shot ${targetName}, who is Lucy Westenra, a Bride of Dracula! Lucy being shot means Evil wins!`;
+      } else if (gameState.chosenBlessingId === 8) {
         failReason = `The Hunting Party shot ${targetName}, but Dark Blessing #8 (Blood Effigy) was in play! Hunters had to shoot the Effigy player to win. Evil wins!`;
       } else if (gameState.chosenBlessingId === 9) {
         failReason = `The Hunting Party shot ${targetName}, but Dark Blessing #9 (Dark Veil) was in play! Dracula was disguised as Renfield. Hunters had to shoot Renfield to win. Evil wins!`;
