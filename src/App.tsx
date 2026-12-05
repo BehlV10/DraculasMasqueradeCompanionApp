@@ -92,6 +92,7 @@ const defaultInitialState: GameState = {
   huntingPartyPlayerIds: [],
   revealedRoles: {},
   shotPlayerId: null,
+  shotBridePlayerIds: [],
   draculaGuessedHunterIds: [],
   winner: null,
   narratorAngle: Math.PI / 2,
